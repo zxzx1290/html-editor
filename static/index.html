@@ -412,6 +412,7 @@
         // 副檔名抓不到、改用完整檔名（小寫）對應的 langId；例如 Dockerfile 沒副檔名
         const FILENAME_LANG = {
             'dockerfile': 'dockerfile',
+            '.env': 'dotenv',
         };
         const SETTINGS_KEY = 'html-editor-settings';
         // Monaco models and view states stored outside Vue reactivity
@@ -806,7 +807,10 @@
             const ext = extOf(path);
             if (ext && LANG_MAP[ext]) return LANG_MAP[ext];
             const base = path.split('/').pop().toLowerCase();
-            return FILENAME_LANG[base] || 'plaintext';
+            if (FILENAME_LANG[base]) return FILENAME_LANG[base];
+            // .env.local / .env.example / .env.production 等（副檔名已不在 LANG_MAP 才會走到這裡）
+            if (base.startsWith('.env.') || ext === 'env') return 'dotenv';
+            return 'plaintext';
         }
 
         // 設定預設值（型別齊全）。loadSettings 一律 merge 進來，呼叫端拿到的就是完整、
@@ -871,6 +875,7 @@
             'source.sql': 'sql',
             'source.ts': 'typescript',
             'text.html.vue': 'vue',
+            'source.dotenv': 'dotenv',
         };
         const TM_LANG_SCOPE = {
             javascript: 'source.js',
@@ -894,6 +899,7 @@
             sql: 'source.sql',
             typescript: 'source.ts',
             vue: 'text.html.vue',
+            dotenv: 'source.dotenv',
         };
         // 比照 VS Code / Theia（package.json contributes.grammars.embeddedLanguages）：
         // 把 grammar 內常見子 scope 對應到 Monaco langId，loadGrammarWithConfiguration
@@ -4357,6 +4363,16 @@
                     monaco.languages.register({ id: 'vue', extensions: ['.vue'], aliases: ['Vue', 'vue'] });
                     // Sass（縮排語法）同樣不在 basic-languages 內；config 取自 vscode-sass-indented
                     monaco.languages.register({ id: 'sass', extensions: ['.sass'], aliases: ['Sass', 'sass'] });
+                    // dotenv 同樣不在 basic-languages 內；只需 # 行註解（Ctrl+/）與引號自動配對
+                    monaco.languages.register({ id: 'dotenv', extensions: ['.env'], filenames: ['.env'], aliases: ['Dotenv', 'dotenv'] });
+                    monaco.languages.setLanguageConfiguration('dotenv', {
+                        comments: { lineComment: '#' },
+                        autoClosingPairs: [
+                            { open: '"', close: '"', notIn: ['string'] }, { open: "'", close: "'", notIn: ['string'] },
+                            { open: '`', close: '`', notIn: ['string'] }, { open: '{', close: '}' },
+                        ],
+                        surroundingPairs: [{ open: '"', close: '"' }, { open: "'", close: "'" }, { open: '`', close: '`' }],
+                    });
                     monaco.languages.setLanguageConfiguration('sass', {
                         comments: { lineComment: '//', blockComment: ['/*', '*/'] },
                         brackets: [['{', '}'], ['[', ']'], ['(', ')']],
