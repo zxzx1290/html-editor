@@ -212,6 +212,7 @@ func (m *tmuxManager) attach(client *WsClient, name string, cols, rows uint16) (
 
 	m.mu.Lock()
 	if old, ok := m.attaches[name]; ok {
+		delete(m.attaches, name)
 		m.mu.Unlock()
 		old.close()
 		m.mu.Lock()
@@ -246,7 +247,10 @@ func (m *tmuxManager) pump(a *tmuxAttach) {
 	buf := make([]byte, 4096)
 	for {
 		n, err := a.pty.Read(buf)
-		if n > 0 {
+		m.mu.Lock()
+		current := m.attaches[a.name] == a
+		m.mu.Unlock()
+		if n > 0 && current {
 			data := base64.StdEncoding.EncodeToString(buf[:n])
 			a.hub.sendTo(a.owner, wsOutMsg{
 				Type:    "term_output",

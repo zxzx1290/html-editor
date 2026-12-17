@@ -2732,6 +2732,10 @@
                 },
 
                 attachTerminal(name) {
+                    // 重連時沿用的 xterm 還留著上一個 tmux client 的狀態（alternate screen、scroll region、
+                    // 被切斷一半的 escape sequence…）；新 attach 會整個重繪，先 reset 成乾淨終端機。
+                    const entry = termInstances.get(name);
+                    if (entry) entry.term.reset();
                     const { cols, rows } = this._termSize();
                     wsSend({ type: 'term_attach', payload: { name, cols, rows } });
                 },
